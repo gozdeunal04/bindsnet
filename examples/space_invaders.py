@@ -23,8 +23,6 @@ from analysis.plotting import *
 parser = argparse.ArgumentParser()
 parser.add_argument('--seed', type=int, default=0)
 parser.add_argument('--n_neurons', type=int, default=100)
-parser.add_argument('--excite', type=float, default=22.5)
-parser.add_argument('--inhib', type=float, default=17.5)
 parser.add_argument('--dt', type=float, default=1.0)
 parser.add_argument('--plot_interval', type=int, default=100)
 parser.add_argument('--plot', dest='plot', action='store_true')
@@ -46,7 +44,7 @@ network = Network(dt=dt)
 
 # Layers of neurons.
 # Input layer.
-input_layer = Input(n=3780, traces=True)
+input_layer = Input(n=3780)
 
 # Excitatory layer.
 exc_layer = LIFNodes(n=n_neurons, refractory=0, traces=True)
@@ -102,10 +100,15 @@ voltage_record = {'E' : torch.zeros(exc_layer.n, plot_interval),
 
 print()
 
+count = 0
+lengths = []
+rewards = []
+mean_rewards = []
 while True:
+	count += 1
 	env.render()
 	
-	if i % 10 == 0:
+	if i % 100 == 0:
 		print('Iteration %d' % i)
 		
 	if spikes == {} or spikes['R'].sum() == 0:
@@ -115,12 +118,14 @@ while True:
 	
 	obs, reward, done, info = env.step(action)
 	
+	# Update mean reward.
+	rewards.append(reward)
+	
 	# Get next input sample.
 	inpts.update({'X' : obs})
 	
 	# Run the network on the input.
-	spikes, inpts_ = network.run(inpts=inpts, time=1)
-	inpts.update(inpts_)
+	spikes = network.run(inpts=inpts, time=1)
 	
 	# Normalize adaptable weights.
 	network.connections[('E', 'R')].normalize(exc_readout_norm)
@@ -162,6 +167,19 @@ while True:
 			
 			plt.pause(1e-8)
 			
+			r_fig, r_axes = plt.subplots(2, 1, sharex=True)
+			r_line, = r_axes[0].plot(mean_rewards, marker='o')
+			l_line, = r_axes[1].plot(lengths, marker='o')
+			
+			r_axes[1].set_xlabel('Episode')
+			r_axes[0].set_ylabel('Mean reward')
+			r_axes[1].set_ylabel('Length of episode')
+			r_axes[0].set_title('Mean reward per episode')
+			r_axes[1].set_title('Iteration length of episodes')
+			
+			for ax in r_axes:
+				ax.grid()
+			
 		else:
 			if i % plot_interval == 0:
 				spike_ims, spike_axes = plot_spikes(spike_record, ims=spike_ims, axes=spike_axes)
@@ -172,7 +190,19 @@ while True:
 				
 				for ax in w_axes:
 					ax.set_aspect('auto')
-		
+					
+				r_line.set_xdata(range(len(mean_rewards)))
+				r_line.set_ydata(mean_rewards)
+				
+				l_line.set_xdata(range(len(lengths)))
+				l_line.set_ydata(lengths)
+				
+				for ax in r_axes:
+					ax.relim() 
+					ax.autoscale_view(True, True, True) 
+
+				r_fig.canvas.draw()
+				
 				plt.pause(1e-8)
 	
 	i += 1
@@ -180,6 +210,12 @@ while True:
 	if done == True:
 		env.reset()
 		network._reset()
+		
+		mean_rewards.append(np.mean(rewards))
+		rewards = []
+		
+		lengths.append(count)
+		count = 0
 
 print()
 	
