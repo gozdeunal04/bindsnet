@@ -10,13 +10,16 @@ from mpl_toolkits.axes_grid1 import make_axes_locatable
 
 from bindsnet.evaluation          import *
 from bindsnet.analysis.plotting   import *
+from bindsnet.datasets.preprocess import *
+
 from bindsnet.network             import Network
 from bindsnet.encoding            import get_bernoulli
 from bindsnet.environment         import SpaceInvaders
 
 from bindsnet.network.monitors    import Monitor
 from bindsnet.network.nodes       import LIFNodes, Input
-from bindsnet.network.connections import Connection, hebbian
+from bindsnet.network.learning    import Connection, hebbian
+
 
 parser = argparse.ArgumentParser()
 parser.add_argument('--seed', type=int, default=0)
@@ -131,6 +134,15 @@ while True:
 	
 	# Update mean reward.
 	rewards.append(reward)
+	
+	# Pre-process input sample
+	obs = gray_scale( sub_sample(obs, 84, 110) )
+	obs = obs[26, 110, :]
+	obs = black_white(obs)
+	print (obs.shape)
+	sys.exit()
+	
+	obs = pre_process(obs)
 	
 	# Get next input sample.
 	inpts.update({'X' : obs})
