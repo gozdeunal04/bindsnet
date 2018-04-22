@@ -92,7 +92,7 @@ for layer in layers:
 
 # Normalize adaptable weights.
 network.connections[('E', 'R')].normalize(exc_readout_norm)
-
+	
 # Load SpaceInvaders environment.
 env = SpaceInvaders()
 env.reset()
