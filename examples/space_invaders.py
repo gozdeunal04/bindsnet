@@ -133,6 +133,15 @@ while True:
 	# Update mean reward.
 	rewards.append(reward)
 	
+	# Pre-process input sample
+	obs = gray_scale( sub_sample(obs, 84, 110) )
+	obs = obs[26, 110, :]
+	obs = black_white(obs)
+	print (obs.shape)
+	sys.exit()
+	
+	obs = pre_process(obs)
+	
 	# Get next input sample.
 	inpts.update({'X' : obs})
 	
