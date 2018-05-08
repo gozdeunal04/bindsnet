@@ -99,11 +99,12 @@ p = Pipeline(network,
 
 print()
 
-while True:
-	p.step()
-	p.normalize('E', 'R', exc_readout_norm)
-	
-	if p.done == True:
-		env.reset()
-else:
+try:
+	while True:
+		p.step()
+		p.normalize('E', 'R', exc_readout_norm)
+
+		if p.done == True:
+			env.reset()
+except KeyboardInterrupt:
 	env.close()
