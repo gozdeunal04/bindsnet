@@ -78,11 +78,11 @@ for layer in layers:
 network.connections[('E', 'R')].normalize(exc_readout_norm)
 	
 # Load SpaceInvaders environment.
-env = SpaceInvaders()
-env.reset()
+environment = GymEnvironment('SpaceInvaders-v0')
+environment.reset()
 
 pipeline = Pipeline(network,
-			 env,
+			 environment,
 			 encoding=bernoulli,
 			 plot=plot,
 			 time=1,
@@ -107,7 +107,7 @@ try:
 		if pipeline.done == True:
 			pipeline._reset()
 except KeyboardInterrupt:
-	env.close()
+	environment.close()
 
 save = (total, rewards, avg_rewards, lengths, avg_lengths)
 p.dump(save, open(os.path.join('..', '..', 'results', 'SI_random_baseline_%d.p' % n), 'wb'))
