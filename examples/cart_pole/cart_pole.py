@@ -17,7 +17,6 @@ from bindsnet.pipeline.action import select_multinomial
 network = Network(dt=1.0)
 
 # Layers of neurons.
-# TODO : Implement membrane potential clipping. (-1,1)
 inpt = Input(n=625, shape=[625], traces=True)
 middle = LIFNodes(n=225, traces=True, thresh=1.0, rest=0.0, reset=0.0, refrac=0,
                   decay=0.05)
@@ -42,7 +41,6 @@ environment = GymEnvironment('CartPole-v0')
 environment.reset()
 
 # Build pipeline from specified components.
-# TODO : Implement continuous reward function.
 pipeline = Pipeline(network, environment, encoding=bernoulli,
                     action_function=select_multinomial,output='Z',
                     time=1, history_length=2, delta=4,
@@ -51,8 +49,6 @@ pipeline = Pipeline(network, environment, encoding=bernoulli,
 
 
 # Run environment simulation and network training.
-# TODO : Understand the current visualization process.
-# TODO : Build the reward progress visualization.
 n_episode = 0
 n_step = 0
 while True:
