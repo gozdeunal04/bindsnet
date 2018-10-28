@@ -17,15 +17,15 @@ middle = LIFNodes(n=100, traces=True)
 out = LIFNodes(n=4, refrac=0, traces=True)
 
 # Connections between layers.
-inpt_middle = Connection(source=inpt, target=middle, wmax=1e-2)
-middle_out = Connection(source=middle, target=out, wmax=1e-1, nu=2e-2)
+inpt_middle = Connection(source=inpt, target=middle, wmin=0, wmax=1e-1)
+middle_out = Connection(source=middle, target=out, wmin=0, wmax=1)
 
 # Add all layers and connections to the network.
-network.add_layer(inpt, name='X')
-network.add_layer(middle, name='Y')
-network.add_layer(out, name='Z')
-network.add_connection(inpt_middle, source='X', target='Y')
-network.add_connection(middle_out, source='Y', target='Z')
+network.add_layer(inpt, name='Input Layer')
+network.add_layer(middle, name='Hidden Layer')
+network.add_layer(out, name='Output Layer')
+network.add_connection(inpt_middle, source='Input Layer', target='Hidden Layer')
+network.add_connection(middle_out, source='Hidden Layer', target='Output Layer')
 
 # Load SpaceInvaders environment.
 environment = GymEnvironment('BreakoutDeterministic-v4')
@@ -33,7 +33,7 @@ environment.reset()
 
 # Build pipeline from specified components.
 pipeline = Pipeline(network, environment, encoding=bernoulli,
-                    action_function=select_softmax, output='Z',
+                    action_function=select_softmax, output='Output Layer',
                     time=100, history_length=1, delta=1,
                     plot_interval=1, render_interval=1)
 
