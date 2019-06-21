@@ -1,8 +1,7 @@
-import os
 import torch
-from torchvision import transforms
 import argparse
 import matplotlib.pyplot as plt
+from torchvision import transforms
 
 from time import time as t
 from tqdm import tqdm
@@ -11,7 +10,6 @@ from bindsnet.datasets import MNIST
 from bindsnet.encoding import PoissonEncoder
 from bindsnet.network import Network
 from bindsnet.learning import PostPre
-from bindsnet.encoding import poisson_loader
 from bindsnet.network.monitors import Monitor
 from bindsnet.network.nodes import DiehlAndCookNodes, Input
 from bindsnet.network.topology import Conv2dConnection, Connection
@@ -74,11 +72,11 @@ per_class = int((n_filters * conv_size * conv_size) / 10)
 
 # Build network.
 network = Network()
-input_layer = Input(n=784, shape=(1, 1, 28, 28), traces=True)
+input_layer = Input(n=784, shape=(1, 28, 28), traces=True)
 
 conv_layer = DiehlAndCookNodes(
     n=n_filters * conv_size * conv_size,
-    shape=(1, n_filters, conv_size, conv_size),
+    shape=(n_filters, conv_size, conv_size),
     traces=True,
 )
 
@@ -93,13 +91,13 @@ conv_conn = Conv2dConnection(
     wmax=1.0,
 )
 
-w = torch.zeros(1, n_filters, conv_size, conv_size, 1, n_filters, conv_size, conv_size)
+w = torch.zeros(n_filters, conv_size, conv_size, n_filters, conv_size, conv_size)
 for fltr1 in range(n_filters):
     for fltr2 in range(n_filters):
         if fltr1 != fltr2:
             for i in range(conv_size):
                 for j in range(conv_size):
-                    w[0, fltr1, i, j, 0, fltr2, i, j] = -100.0
+                    w[fltr1, i, j, fltr2, i, j] = -100.0
 
 w = w.view(n_filters * conv_size * conv_size, n_filters * conv_size * conv_size)
 recurrent_conn = Connection(conv_layer, conv_layer, w=w)
@@ -142,6 +140,14 @@ for layer in set(network.layers) - {"X"}:
 print("Begin training.\n")
 start = t()
 
+inpt_axes = None
+inpt_ims = None
+spike_ims = None
+spike_axes = None
+weights1_im = None
+voltage_ims = None
+voltage_axes = None
+
 for epoch in range(n_epochs):
     if epoch % progress_interval == 0:
         print("Progress: %d / %d (%.4f seconds)" % (epoch, n_epochs, t() - start))
@@ -169,32 +175,21 @@ for epoch in range(n_epochs):
             inpt = inpts["X"].view(time, 784).sum(0).view(28, 28)
             weights1 = conv_conn.w
             _spikes = {
-                "X": spikes["X"].get("s").view(28 ** 2, time),
-                "Y": spikes["Y"].get("s").view(n_filters * conv_size ** 2, time),
+                "X": spikes["X"].get("s").view(time, -1),
+                "Y": spikes["Y"].get("s").view(time, -1),
             }
-            _voltages = {
-                "Y": voltages["Y"].get("v").view(n_filters * conv_size ** 2, time)
-            }
+            _voltages = {"Y": voltages["Y"].get("v").view(time, -1)}
 
-            if step == 0 and epoch == 0:
-                inpt_axes, inpt_ims = plot_input(image, inpt, label=label)
-                spike_ims, spike_axes = plot_spikes(_spikes)
-                weights1_im = plot_conv2d_weights(weights1, wmax=conv_conn.wmax)
-                voltage_ims, voltage_axes = plot_voltages(_voltages)
+            inpt_axes, inpt_ims = plot_input(
+                image, inpt, label=label, axes=inpt_axes, ims=inpt_ims
+            )
+            spike_ims, spike_axes = plot_spikes(_spikes, ims=spike_ims, axes=spike_axes)
+            weights1_im = plot_conv2d_weights(weights1, im=weights1_im)
+            voltage_ims, voltage_axes = plot_voltages(
+                _voltages, ims=voltage_ims, axes=voltage_axes
+            )
 
-            else:
-                inpt_axes, inpt_ims = plot_input(
-                    image, inpt, label=label, axes=inpt_axes, ims=inpt_ims
-                )
-                spike_ims, spike_axes = plot_spikes(
-                    _spikes, ims=spike_ims, axes=spike_axes
-                )
-                weights1_im = plot_conv2d_weights(weights1, im=weights1_im)
-                voltage_ims, voltage_axes = plot_voltages(
-                    _voltages, ims=voltage_ims, axes=voltage_axes
-                )
-
-            plt.pause(1e-8)
+            plt.pause(1)
 
         network.reset_()  # Reset state variables.
 

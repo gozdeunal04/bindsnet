@@ -27,7 +27,6 @@ from bindsnet.analysis.plotting import (
 parser = argparse.ArgumentParser()
 parser.add_argument("--seed", type=int, default=0)
 parser.add_argument("--n_neurons", type=int, default=100)
-parser.add_argument("--batch_size", type=int, default=64)
 parser.add_argument("--n_epochs", type=int, default=1)
 parser.add_argument("--n_test", type=int, default=10000)
 parser.add_argument("--n_workers", type=int, default=-1)
@@ -49,7 +48,6 @@ args = parser.parse_args()
 
 seed = args.seed
 n_neurons = args.n_neurons
-batch_size = args.batch_size
 n_epochs = args.n_epochs
 n_test = args.n_test
 n_workers = args.n_workers
@@ -85,7 +83,6 @@ start_intensity = intensity
 network = DiehlAndCook2015(
     n_inpt=784,
     n_neurons=n_neurons,
-    batch_size=batch_size,
     exc=exc,
     inh=inh,
     dt=dt,
@@ -110,12 +107,13 @@ dataset = MNIST(
 )
 
 # Record spikes during the simulation.
-spike_record = torch.zeros(update_interval, batch_size, time, n_neurons)
+spike_record = torch.zeros(update_interval, time, n_neurons)
 
 # Neuron assignments and spike proportions.
+n_classes = 10
 assignments = -torch.ones(n_neurons)
-proportions = torch.zeros(n_neurons, 10)
-rates = torch.zeros(n_neurons, 10)
+proportions = torch.zeros(n_neurons, n_classes)
+rates = torch.zeros(n_neurons, n_classes)
 
 # Sequence of accuracy estimates.
 accuracy = {"all": [], "proportion": []}
@@ -157,15 +155,10 @@ for epoch in range(n_epochs):
 
     # Create a dataloader to iterate and batch data
     dataloader = torch.utils.data.DataLoader(
-        dataset,
-        batch_size=batch_size,
-        shuffle=True,
-        num_workers=n_workers,
-        pin_memory=gpu,
+        dataset, batch_size=1, shuffle=True, num_workers=n_workers, pin_memory=gpu
     )
 
     for step, batch in enumerate(tqdm(dataloader)):
-
         # Get next input sample.
         inpts = {"X": batch["encoded_image"]}
         if gpu:
@@ -176,9 +169,14 @@ for epoch in range(n_epochs):
             label_tensor = torch.tensor(labels)
 
             # Get network predictions.
-            all_activity_pred = all_activity(spike_record, assignments, 10)
+            all_activity_pred = all_activity(
+                spikes=spike_record, assignments=assignments, n_labels=n_classes
+            )
             proportion_pred = proportion_weighting(
-                spike_record, assignments, proportions, 10
+                spikes=spike_record,
+                assignments=assignments,
+                proportions=proportions,
+                n_labels=n_classes,
             )
 
             # Compute network accuracy according to available classification strategies.
@@ -212,7 +210,10 @@ for epoch in range(n_epochs):
 
             # Assign labels to excitatory layer neurons.
             assignments, proportions, rates = assign_labels(
-                spike_record, label_tensor, 10, rates
+                spikes=spike_record,
+                labels=label_tensor,
+                n_labels=n_classes,
+                rates=rates,
             )
 
             labels = []
@@ -227,34 +228,34 @@ for epoch in range(n_epochs):
         inh_voltages = inh_voltage_monitor.get("v")
 
         # Add to spikes recording.
-        spike_record[step % update_interval] = spikes["Ae"].get("s").permute((1, 0, 2))
+        spike_record[step % update_interval] = spikes["Ae"].get("s").squeeze()
 
         # Optionally plot various simulation information.
         if plot:
-            # image = batch["image"].view(28, 28)
-            # inpt = inpts["X"].view(time, 784).sum(0).view(28, 28)
+            image = batch["image"].view(28, 28)
+            inpt = inpts["X"].view(time, 784).sum(0).view(28, 28)
             input_exc_weights = network.connections[("X", "Ae")].w
             square_weights = get_square_weights(
                 input_exc_weights.view(784, n_neurons), n_sqrt, 28
             )
-            # square_assignments = get_square_assignments(assignments, n_sqrt)
-            # spikes_ = {layer: spikes[layer].get("s") for layer in spikes}
-            # voltages = {"Ae": exc_voltages, "Ai": inh_voltages}
-            #
-            # inpt_axes, inpt_ims = plot_input(
-            #     image, inpt, label=labels[step], axes=inpt_axes, ims=inpt_ims
-            # )
-            # spike_ims, spike_axes = plot_spikes(spikes_, ims=spike_ims, axes=spike_axes)
+            square_assignments = get_square_assignments(assignments, n_sqrt)
+            spikes_ = {layer: spikes[layer].get("s") for layer in spikes}
+            voltages = {"Ae": exc_voltages, "Ai": inh_voltages}
+
+            inpt_axes, inpt_ims = plot_input(
+                image, inpt, label=labels[step], axes=inpt_axes, ims=inpt_ims
+            )
+            spike_ims, spike_axes = plot_spikes(spikes_, ims=spike_ims, axes=spike_axes)
             weights_im = plot_weights(square_weights, im=weights_im)
-            # assigns_im = plot_assignments(square_assignments, im=assigns_im)
-            # perf_ax = plot_performance(accuracy, ax=perf_ax)
-            # voltage_ims, voltage_axes = plot_voltages(
-            #     voltages, ims=voltage_ims, axes=voltage_axes, plot_type="line"
-            # )
+            assigns_im = plot_assignments(square_assignments, im=assigns_im)
+            perf_ax = plot_performance(accuracy, ax=perf_ax)
+            voltage_ims, voltage_axes = plot_voltages(
+                voltages, ims=voltage_ims, axes=voltage_axes, plot_type="line"
+            )
 
             plt.pause(1e-8)
 
         network.reset_()  # Reset state variables.
 
-print("Progress: %d / %d (%.4f seconds)" % (epoch, n_epochs, t() - start))
+print("Progress: %d / %d (%.4f seconds)" % (epoch + 1, n_epochs, t() - start))
 print("Training complete.\n")
