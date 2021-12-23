@@ -28,6 +28,7 @@ parser.add_argument("--seed", type=int, default=0)
 parser.add_argument("--n_epochs", type=int, default=1)
 parser.add_argument("--n_test", type=int, default=10000)
 parser.add_argument("--n_train", type=int, default=60000)
+parser.add_argument("--batch_size", type=int, default=1)
 parser.add_argument("--kernel_size", type=int, default=16)
 parser.add_argument("--stride", type=int, default=4)
 parser.add_argument("--n_filters", type=int, default=25)
@@ -49,6 +50,7 @@ seed = args.seed
 n_epochs = args.n_epochs
 n_test = args.n_test
 n_train = args.n_train
+batch_size = args.batch_size
 kernel_size = args.kernel_size
 stride = args.stride
 n_filters = args.n_filters
@@ -164,14 +166,18 @@ for epoch in range(n_epochs):
         start = t()
 
     train_dataloader = torch.utils.data.DataLoader(
-        train_dataset, batch_size=1, shuffle=True, num_workers=0, pin_memory=gpu
+        train_dataset,
+        batch_size=batch_size,
+        shuffle=True,
+        num_workers=0,
+        pin_memory=gpu,
     )
 
     for step, batch in enumerate(tqdm(train_dataloader)):
         # Get next input sample.
         if step > n_train:
             break
-        inputs = {"X": batch["encoded_image"].view(time, 1, 1, 28, 28)}
+        inputs = {"X": batch["encoded_image"].view(time, batch_size, 1, 28, 28)}
         if gpu:
             inputs = {k: v.cuda() for k, v in inputs.items()}
         label = batch["label"]
@@ -180,7 +186,7 @@ for epoch in range(n_epochs):
         network.run(inputs=inputs, time=time, input_time_dim=1)
 
         # Optionally plot various simulation information.
-        if plot:
+        if plot and batch_size == 1:
             image = batch["image"].view(28, 28)
 
             inpt = inputs["X"].view(time, 784).sum(0).view(28, 28)
