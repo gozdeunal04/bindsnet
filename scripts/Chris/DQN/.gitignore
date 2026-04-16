@@ -1,9 +1,0 @@
-*.npz
-*.csv
-*_history.pkl
-q_table*.pkl
-saves/
-outputs/
-.DS_Store
-__pycache__/
-maze_7_7.pkl

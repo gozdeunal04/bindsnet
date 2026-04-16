@@ -1,8 +1,0 @@
-{
-  "episodes": 500,
-  "avg_return": -1.7503599999999924,
-  "success_rate": 0.286,
-  "avg_steps": 203.922,
-  "total_pos_rewards": 143,
-  "total_neg_rewards": 101818
-}
