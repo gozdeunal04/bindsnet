@@ -109,11 +109,21 @@ class Maze_Environment():
     ax.plot(agent_coords[0], agent_coords[1], 'yo')
 
     return ax
-
-  def reset(self):
-    self.agent_cell = self.maze.start_cell
+#Chris reset original
+  #def reset(self):
+    #self.agent_cell = self.maze.start_cell
+    #self.path_history = []
+    #return self.agent_cell, {}
+  #Gozde version
+  def reset(self, start_coords=None):
+    if start_coords is not None:
+        self.agent_cell = self.maze[start_coords]
+        #self.maze.start_cell = self.agent_cell  # also update Maze's internal start cell
+    else:
+        self.agent_cell = self.maze.start_cell
     self.path_history = []
     return self.agent_cell, {}
+
 
   # Takes action
   # Returns next state, reward, done, info
@@ -169,9 +179,14 @@ class Grid_Cell_Maze_Environment(Maze_Environment):
   # - Spike train of grid cell corresponding to agent's position
   # - Reset coordinates (x, y)
   # - info: (empty)
-  def reset(self):
-    cell, info = super().reset()
+  #CHRIS ORIGINAL RESET
+  #def reset(self):
+    #cell, info = super().reset()
+    #return self.state_to_grid_cell_spikes(cell), cell.coordinates, info
+  def reset(self, start_coords=None):
+    cell, info = super().reset(start_coords=start_coords)
     return self.state_to_grid_cell_spikes(cell), cell.coordinates, info
+
 
   # Move in maze
   def step(self, action):
@@ -187,7 +202,7 @@ class Grid_Cell_Maze_Environment(Maze_Environment):
 
 if __name__ == '__main__':
   np.random.seed(1)
-  with open('saves/2000_res_7_7_maze.pkl', 'rb') as f:
+  with open('saves/5000_res_7_7_maze.pkl', 'rb') as f:
     in_spikes = pkl.load(f)
   maze = Grid_Cell_Maze_Environment(7, 7, in_spikes, trace_length=0)
   maze.plot(agent_coords=(0, 0), q_table=None, state_behavior=None)

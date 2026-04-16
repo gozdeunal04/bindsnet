@@ -374,7 +374,12 @@ def run(parameters: dict):
 
   def run_episode(animate=False, warmup=False, eps=1.0, decay=0.99):
     # state: spike trains of shape (exc+inh, time)
-    state, coords, _ = env.reset()
+    #Chris code
+    #state, coords, _ = env.reset()
+    #Gozde code
+    start_coords = (1, 5)  # <== or any valid starting location
+    state, coords, _ = env.reset(start_coords=start_coords)
+
     history = []
     for t in count():
       if animate and t > 0:
@@ -481,8 +486,8 @@ if __name__ == '__main__':
   p = {
     'plot': False,
     'animate_training': True,
-    'save_file': "5000_res_7_7_maze.pkl",
-    'load_from_file': "5000_res_7_7_maze.pkl",
+    'save_file':"5000_res_7_7_maze.pkl",
+    'load_from_file': None,
     'maze_size': (7, 7),
     'num_modules': 5,
     'offsets_per_module': 3,
